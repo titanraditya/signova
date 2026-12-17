@@ -1,0 +1,18 @@
+id,text,filename,category,duration_ms
+1,halo,halo.mp3,sapaan,600
+2,selamat pagi,selamat_pagi.mp3,sapaan,900
+3,selamat siang,selamat_siang.mp3,sapaan,900
+4,selamat malam,selamat_malam.mp3,sapaan,900
+5,terima kasih,terima_kasih.mp3,sapaan,900
+6,maaf,maaf.mp3,sapaan,600
+7,tolong,tolong.mp3,permintaan,600
+8,saya,saya.mp3,kata,500
+9,nama saya,nama_saya.mp3,frasa,900
+10,mau,mau.mp3,kata,500
+11,makan,makan.mp3,kata,600
+12,minum,minum.mp3,kata,600
+13,air,air.mp3,kata,500
+14,ya,ya.mp3,kata,400
+15,tidak,tidak.mp3,kata,500
+16,apa kabar,apa_kabar.mp3,frasa,900
+17,baik,baik.mp3,kata,500

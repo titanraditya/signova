@@ -1,0 +1,516 @@
+{
+ "version": 1,
+ "folder": "MP3",
+ "note": "Nomor file = isi kartu SD jam kanan (MP3/NNNN.mp3). Jangan ubah nomor yang sudah ada; tambah lewat tools/audio_catalog.py build.",
+ "tracks": [
+  {
+   "id": 1,
+   "text": "Air",
+   "kind": "word"
+  },
+  {
+   "id": 2,
+   "text": "Belajar",
+   "kind": "word"
+  },
+  {
+   "id": 3,
+   "text": "Cari",
+   "kind": "word"
+  },
+  {
+   "id": 4,
+   "text": "Hari",
+   "kind": "word"
+  },
+  {
+   "id": 5,
+   "text": "Ingat",
+   "kind": "word"
+  },
+  {
+   "id": 6,
+   "text": "Lagi",
+   "kind": "word"
+  },
+  {
+   "id": 7,
+   "text": "Maaf",
+   "kind": "word"
+  },
+  {
+   "id": 8,
+   "text": "Makan",
+   "kind": "word"
+  },
+  {
+   "id": 9,
+   "text": "Motor",
+   "kind": "word"
+  },
+  {
+   "id": 10,
+   "text": "Saya",
+   "kind": "word"
+  },
+  {
+   "id": 11,
+   "text": "Terima kasih",
+   "kind": "word"
+  },
+  {
+   "id": 12,
+   "text": "Tuli",
+   "kind": "word"
+  },
+  {
+   "id": 13,
+   "text": "Apa",
+   "kind": "word"
+  },
+  {
+   "id": 14,
+   "text": "Siapa",
+   "kind": "word"
+  },
+  {
+   "id": 15,
+   "text": "Kapan",
+   "kind": "word"
+  },
+  {
+   "id": 16,
+   "text": "Di mana",
+   "kind": "word"
+  },
+  {
+   "id": 17,
+   "text": "Mengapa",
+   "kind": "word"
+  },
+  {
+   "id": 18,
+   "text": "Bagaimana",
+   "kind": "word"
+  },
+  {
+   "id": 19,
+   "text": "Merah",
+   "kind": "word"
+  },
+  {
+   "id": 20,
+   "text": "Kuning",
+   "kind": "word"
+  },
+  {
+   "id": 21,
+   "text": "Hijau",
+   "kind": "word"
+  },
+  {
+   "id": 22,
+   "text": "Hitam",
+   "kind": "word"
+  },
+  {
+   "id": 23,
+   "text": "Dengar",
+   "kind": "word"
+  },
+  {
+   "id": 24,
+   "text": "Berangkat",
+   "kind": "word"
+  },
+  {
+   "id": 25,
+   "text": "Datang",
+   "kind": "word"
+  },
+  {
+   "id": 26,
+   "text": "Teman",
+   "kind": "word"
+  },
+  {
+   "id": 27,
+   "text": "Keluarga",
+   "kind": "word"
+  },
+  {
+   "id": 28,
+   "text": "Rumah",
+   "kind": "word"
+  },
+  {
+   "id": 29,
+   "text": "Pagi",
+   "kind": "word"
+  },
+  {
+   "id": 30,
+   "text": "Siang",
+   "kind": "word"
+  },
+  {
+   "id": 31,
+   "text": "Sore",
+   "kind": "word"
+  },
+  {
+   "id": 32,
+   "text": "Malam",
+   "kind": "word"
+  },
+  {
+   "id": 33,
+   "text": "Apa Kabar",
+   "kind": "word"
+  },
+  {
+   "id": 34,
+   "text": "Baik",
+   "kind": "word"
+  },
+  {
+   "id": 35,
+   "text": "Berapa",
+   "kind": "word"
+  },
+  {
+   "id": 36,
+   "text": "Berdiri",
+   "kind": "word"
+  },
+  {
+   "id": 37,
+   "text": "Bingung",
+   "kind": "word"
+  },
+  {
+   "id": 38,
+   "text": "Dia",
+   "kind": "word"
+  },
+  {
+   "id": 39,
+   "text": "Duduk",
+   "kind": "word"
+  },
+  {
+   "id": 40,
+   "text": "Halo",
+   "kind": "word"
+  },
+  {
+   "id": 41,
+   "text": "Kalian",
+   "kind": "word"
+  },
+  {
+   "id": 42,
+   "text": "Kami",
+   "kind": "word"
+  },
+  {
+   "id": 43,
+   "text": "Kamu",
+   "kind": "word"
+  },
+  {
+   "id": 44,
+   "text": "Kemana",
+   "kind": "word"
+  },
+  {
+   "id": 45,
+   "text": "Kita",
+   "kind": "word"
+  },
+  {
+   "id": 46,
+   "text": "Mandi",
+   "kind": "word"
+  },
+  {
+   "id": 47,
+   "text": "Marah",
+   "kind": "word"
+  },
+  {
+   "id": 48,
+   "text": "Melihat",
+   "kind": "word"
+  },
+  {
+   "id": 49,
+   "text": "Membaca",
+   "kind": "word"
+  },
+  {
+   "id": 50,
+   "text": "Menulis",
+   "kind": "word"
+  },
+  {
+   "id": 51,
+   "text": "Mereka",
+   "kind": "word"
+  },
+  {
+   "id": 52,
+   "text": "Minum",
+   "kind": "word"
+  },
+  {
+   "id": 53,
+   "text": "Pendek",
+   "kind": "word"
+  },
+  {
+   "id": 54,
+   "text": "Ramah",
+   "kind": "word"
+  },
+  {
+   "id": 55,
+   "text": "Sabar",
+   "kind": "word"
+  },
+  {
+   "id": 56,
+   "text": "Sedih",
+   "kind": "word"
+  },
+  {
+   "id": 57,
+   "text": "Selamat Malam",
+   "kind": "word"
+  },
+  {
+   "id": 58,
+   "text": "Selamat Pagi",
+   "kind": "word"
+  },
+  {
+   "id": 59,
+   "text": "Selamat Siang",
+   "kind": "word"
+  },
+  {
+   "id": 60,
+   "text": "Selamat Sore",
+   "kind": "word"
+  },
+  {
+   "id": 61,
+   "text": "Senang",
+   "kind": "word"
+  },
+  {
+   "id": 62,
+   "text": "Tidur",
+   "kind": "word"
+  },
+  {
+   "id": 63,
+   "text": "Tinggi",
+   "kind": "word"
+  },
+  {
+   "id": 101,
+   "text": "A",
+   "kind": "letter"
+  },
+  {
+   "id": 102,
+   "text": "B",
+   "kind": "letter"
+  },
+  {
+   "id": 103,
+   "text": "C",
+   "kind": "letter"
+  },
+  {
+   "id": 104,
+   "text": "D",
+   "kind": "letter"
+  },
+  {
+   "id": 105,
+   "text": "E",
+   "kind": "letter"
+  },
+  {
+   "id": 106,
+   "text": "F",
+   "kind": "letter"
+  },
+  {
+   "id": 107,
+   "text": "G",
+   "kind": "letter"
+  },
+  {
+   "id": 108,
+   "text": "H",
+   "kind": "letter"
+  },
+  {
+   "id": 109,
+   "text": "I",
+   "kind": "letter"
+  },
+  {
+   "id": 110,
+   "text": "J",
+   "kind": "letter"
+  },
+  {
+   "id": 111,
+   "text": "K",
+   "kind": "letter"
+  },
+  {
+   "id": 112,
+   "text": "L",
+   "kind": "letter"
+  },
+  {
+   "id": 113,
+   "text": "M",
+   "kind": "letter"
+  },
+  {
+   "id": 114,
+   "text": "N",
+   "kind": "letter"
+  },
+  {
+   "id": 115,
+   "text": "O",
+   "kind": "letter"
+  },
+  {
+   "id": 116,
+   "text": "P",
+   "kind": "letter"
+  },
+  {
+   "id": 117,
+   "text": "Q",
+   "kind": "letter"
+  },
+  {
+   "id": 118,
+   "text": "R",
+   "kind": "letter"
+  },
+  {
+   "id": 119,
+   "text": "S",
+   "kind": "letter"
+  },
+  {
+   "id": 120,
+   "text": "T",
+   "kind": "letter"
+  },
+  {
+   "id": 121,
+   "text": "U",
+   "kind": "letter"
+  },
+  {
+   "id": 122,
+   "text": "V",
+   "kind": "letter"
+  },
+  {
+   "id": 123,
+   "text": "W",
+   "kind": "letter"
+  },
+  {
+   "id": 124,
+   "text": "X",
+   "kind": "letter"
+  },
+  {
+   "id": 125,
+   "text": "Y",
+   "kind": "letter"
+  },
+  {
+   "id": 126,
+   "text": "Z",
+   "kind": "letter"
+  },
+  {
+   "id": 201,
+   "text": "Saya Tuli",
+   "kind": "phrase"
+  },
+  {
+   "id": 202,
+   "text": "Tolong ulangi",
+   "kind": "phrase"
+  },
+  {
+   "id": 203,
+   "text": "Tolong bicara lebih pelan",
+   "kind": "phrase"
+  },
+  {
+   "id": 204,
+   "text": "Tolong tulis di sini",
+   "kind": "phrase"
+  },
+  {
+   "id": 205,
+   "text": "Ya",
+   "kind": "phrase"
+  },
+  {
+   "id": 206,
+   "text": "Tidak",
+   "kind": "phrase"
+  },
+  {
+   "id": 207,
+   "text": "Tunggu sebentar",
+   "kind": "phrase"
+  },
+  {
+   "id": 208,
+   "text": "Di mana toilet?",
+   "kind": "phrase"
+  },
+  {
+   "id": 209,
+   "text": "Saya butuh bantuan",
+   "kind": "phrase"
+  },
+  {
+   "id": 210,
+   "text": "Berapa harganya?",
+   "kind": "phrase"
+  }
+ ],
+ "board": [
+  "Saya Tuli",
+  "Terima kasih",
+  "Tolong ulangi",
+  "Tolong bicara lebih pelan",
+  "Tolong tulis di sini",
+  "Ya",
+  "Tidak",
+  "Maaf",
+  "Tunggu sebentar",
+  "Di mana toilet?",
+  "Saya butuh bantuan",
+  "Berapa harganya?"
+ ]
+}

@@ -1,0 +1,15 @@
+{
+  "_note": "Nilai awal dari data video; disetel ulang dari data glove (Fase 5). Pengguna bisa mengubah di Pengaturan.",
+  "speak_threshold": 0.85,
+  "confirm_threshold": 0.6,
+  "confirm_timeout_s": 4.0,
+  "max_candidates": 3,
+  "default_mode": "auto",
+  "letter_model": "letters_two26",
+  "letter_model_one_hand": "letters_one10",
+  "letter_model_glove": "letters_two26_glove",
+  "letter_model_glove_one_hand": "letters_one10_glove",
+  "_glove_note": "Model huruf hasil fine-tune glove, dipakai saat sumber = jam; bila asetnya tidak ada dipakai model video.",
+  "word_model": "words_phase3_combined_cnn27",
+  "_models_note": "Model bawaan (assets/models). cnn27 vs cnn30 diputuskan dengan data glove (Fase 5)."
+}

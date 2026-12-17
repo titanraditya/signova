@@ -1,0 +1,16 @@
+mediapipe==1.2.3
+opencv-python==5.1.0.95
+numpy==2.4.6
+scipy==1.17.1
+pandas==3.1.1
+matplotlib==3.11.2
+pytest==9.2.0
+--extra-index-url https://download.pytorch.org/whl/cu126
+torch==2.14.1+cu126
+scikit-learn==1.9.1
+onnx==1.23.2
+onnxruntime==1.32.0
+onnxscript==0.7.2
+# watch (glove) tools: USB serial + Bluetooth LE
+pyserial==3.5
+bleak==3.1.0
