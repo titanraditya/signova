@@ -72,7 +72,7 @@ class FbpTransport implements WatchTransport {
     try {
       await dev.connect(timeout: timeout, mtu: 247);
     } catch (e) {
-      throw WatchLinkException('Tidak bisa tersambung ke jam ($e)');
+      throw WatchLinkException('Tidak bisa tersambung ke wristband ($e)');
     }
     try {
       // 50 frames/s: ask for the short connection interval
@@ -81,12 +81,12 @@ class FbpTransport implements WatchTransport {
       } catch (_) {}
       final services = await dev.discoverServices();
       final svc = services.where((s) => s.uuid == _svc).firstOrNull;
-      if (svc == null) throw const WatchLinkException('Perangkat ini bukan jam Signova (service tidak ada)');
+      if (svc == null) throw const WatchLinkException('Perangkat ini bukan wristband Signova (service tidak ada)');
       fbp.BluetoothCharacteristic? ch(String uuid) =>
           svc.characteristics.where((c) => c.uuid == fbp.Guid(uuid)).firstOrNull;
       final cmd = ch(cmdUuid), frame = ch(frameUuid), event = ch(eventUuid);
       if (cmd == null || frame == null || event == null) {
-        throw const WatchLinkException('Karakteristik jam tidak lengkap (firmware lama?)');
+        throw const WatchLinkException('Karakteristik wristband tidak lengkap (firmware lama?)');
       }
       final link = _FbpLink(dev, cmd, frame, event);
       await event.setNotifyValue(true);
@@ -95,7 +95,7 @@ class FbpTransport implements WatchTransport {
     } catch (e) {
       await dev.disconnect();
       if (e is WatchLinkException) rethrow;
-      throw WatchLinkException('Gagal menyiapkan sambungan jam ($e)');
+      throw WatchLinkException('Gagal menyiapkan sambungan wristband ($e)');
     }
   }
 }

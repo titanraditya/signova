@@ -55,6 +55,13 @@ Float64List xAxis(Quat q0) {
   return Float64List.fromList([1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)]);
 }
 
+/// Column 1 of R(q) (the body Y axis in the parent frame), q normalised first.
+Float64List yAxis(Quat q0) {
+  final q = quatNormalize(q0);
+  final w = q[0], x = q[1], y = q[2], z = q[3];
+  return Float64List.fromList([2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)]);
+}
+
 /// Signed bend of the sensor X axis toward the palm (rotation about local Y), degrees (`rotations.flexion_deg`).
 double flexionDeg(Quat qRel) {
   final x = xAxis(qRel);
@@ -102,6 +109,12 @@ class PoseCalibration {
   /// Finger indices (0 thumb .. 4 pinky) whose heading is tracked: the thumb really moves sideways a lot.
   Set<int> driftFingers = const {1, 2, 3, 4};
 
+  /// 'hinge' (2026-12-17, `watch.PoseCalibration._track_hinge`): track the finger's hinge axis (sensor Y), which
+  /// bending does not move, so folded fingers are corrected too and the palm may be vertical as long as its Y
+  /// axis is not ([hingeVertical]). 'level' = the original rule (finger X axis, palm level).
+  String driftMode = 'hinge';
+  double hingeVertical = 0.87;
+
   /// From frames of the calibration pose; throws [StateError] if no frame has all 6 sensors.
   factory PoseCalibration.fromFrames(List<WatchFrame> frames) {
     final good = [for (final f in frames) if (f.complete) f];
@@ -138,6 +151,7 @@ class PoseCalibration {
   /// sideways deviation of the finger (rotation about the palm normal) is mostly heading drift.
   void track(WatchFrame f, double dt) {
     if (driftTau <= 0 || !f.ok(0) || dt <= 0) return;
+    if (driftMode == 'hinge') return _trackHinge(f, dt);
     final palm = quatNormalize(quatAt(f.q, 0));
     final w = palm[0], x = palm[1], y = palm[2], z = palm[3];
     final palmZUp = w * w - x * x - y * y + z * z;
@@ -156,6 +170,27 @@ class PoseCalibration {
     }
   }
 
+  void _trackHinge(WatchFrame f, double dt) {
+    final palm = quatNormalize(quatAt(f.q, 0));
+    final w = palm[0], x = palm[1], y = palm[2], z = palm[3];
+    final up = [2 * (x * z - w * y), 2 * (w * x + y * z), w * w - x * x - y * y + z * z]; // world Z in the palm frame
+    if (up[1].abs() > hingeVertical) return;
+    final b = [-up[1] * up[0], 1 - up[1] * up[1], -up[1] * up[2]]; // palm Y, minus its world-Z part
+    final k = math.min(1.0, dt / driftTau);
+    final cal = apply(f);
+    for (var i = 0; i < 5; i++) {
+      if (!driftFingers.contains(i) || !f.ok(i + 1)) continue;
+      final yv = yAxis(cal.fingers[i]); // finger hinge axis in the palm frame
+      final d = yv[0] * up[0] + yv[1] * up[1] + yv[2] * up[2];
+      final a = [yv[0] - d * up[0], yv[1] - d * up[1], yv[2] - d * up[2]];
+      if (math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) < 0.5) continue; // hinge near vertical
+      final cx = a[1] * b[2] - a[2] * b[1], cy = a[2] * b[0] - a[0] * b[2], cz = a[0] * b[1] - a[1] * b[0];
+      final corr = math.atan2(up[0] * cx + up[1] * cy + up[2] * cz, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) * k;
+      final rz = quat(math.cos(corr / 2), 0, 0, math.sin(corr / 2));
+      fingerYaw[i] = quatNormalize(quatMul(rz, fingerYaw[i]));
+    }
+  }
+
   /// Bend per finger in degrees; NaN where the finger or the palm is invalid.
   List<double> flexion(WatchFrame f) {
     final cal = apply(f);
@@ -165,18 +200,20 @@ class PoseCalibration {
 
 // ---------------------------------------------------------------- calibration quality (port of watch.py, 2026-12-17)
 /// Limits for a pose-calibration window (`watch.CAL_LIMITS`). The calibration defines "flat hand" for every
-/// finger angle of the session: letter recordings calibrated with the left palm tilted 21-35 deg, or while the
-/// hand moved, shifted the same letter by 60-130 deg between sessions.
+/// finger angle of the session: letter recordings calibrated while the hand moved shifted the same letter by
+/// 60-130 deg between sessions. Revised 2026-12-17 ("always refused as not still"): most refusals were a still
+/// hand at 16-20 deg tilt; the tilt does not enter the features, so it only catches gross mistakes (25 deg),
+/// and gyro / finger motion use the 90th percentile ([robustMax]) so one twitch no longer fails a window.
 class CalLimits {
-  const CalLimits({this.tiltDeg = 15.0, this.gyroMax = 0.5, this.fingerMotionDeg = 10.0});
+  const CalLimits({this.tiltDeg = 25.0, this.gyroMax = 0.5, this.fingerMotionDeg = 10.0});
 
   /// Palm normal vs gravity (palm accelerometer), degrees.
   final double tiltDeg;
 
-  /// Palm rotation speed, rad/s, any frame of the window.
+  /// Palm rotation speed, rad/s, 90th percentile of the window.
   final double gyroMax;
 
-  /// Largest deviation of a finger (relative to the palm) from its mean, degrees.
+  /// Deviation of a finger (relative to the palm) from its mean, degrees, 90th percentile (largest finger).
   final double fingerMotionDeg;
 }
 
@@ -188,31 +225,41 @@ class CalQuality {
   final int n;
 }
 
+/// Frames between two checks of the sliding calibration window (`watch.CAL_CHECK_EVERY`, 0.1 s).
+const int calCheckEvery = 5;
+
+/// 90th percentile, nearest rank (`watch.robust_max`): ignores the top 10% (single-frame twitches / spikes).
+double robustMax(List<double> values) {
+  if (values.isEmpty) return 0.0;
+  final v = [...values]..sort();
+  return v[math.max(0, (0.9 * v.length).ceil() - 1)];
+}
+
 /// Tilt of the palm from flat, palm rotation speed and finger motion over the calibration frames
-/// (`watch.calibration_quality`).
+/// (`watch.calibration_quality`; gyro and finger motion = 90th percentile).
 CalQuality calibrationQuality(List<WatchFrame> frames) {
   final complete = [for (final f in frames) if (f.complete) f];
   final good = complete.isNotEmpty ? complete : frames;
   final acc = Float64List(3);
-  var gyro = 0.0;
+  final gyros = <double>[];
   for (final f in good) {
     for (var i = 0; i < 3; i++) {
       acc[i] += f.acc[i] / good.length;
     }
-    final g = math.sqrt(f.gyro[0] * f.gyro[0] + f.gyro[1] * f.gyro[1] + f.gyro[2] * f.gyro[2]);
-    if (g > gyro) gyro = g;
+    gyros.add(math.sqrt(f.gyro[0] * f.gyro[0] + f.gyro[1] * f.gyro[1] + f.gyro[2] * f.gyro[2]));
   }
+  final gyro = robustMax(gyros);
   final n = math.sqrt(acc[0] * acc[0] + acc[1] * acc[1] + acc[2] * acc[2]);
   final tilt = n > 1e-6 ? math.acos((acc[2] / n).clamp(-1.0, 1.0)) * 180 / math.pi : 180.0;
   var motion = 0.0;
   for (var i = 1; i <= 5; i++) {
     final rel = [for (final f in good) quatMul(_conj(quatAt(f.q, 0)), quatAt(f.q, 4 * i))];
     final m = averageQuat(rel);
-    for (final r in rel) {
-      final d = (r[0] * m[0] + r[1] * m[1] + r[2] * m[2] + r[3] * m[3]).abs().clamp(-1.0, 1.0);
-      final a = 2 * math.acos(d) * 180 / math.pi;
-      if (a > motion) motion = a;
-    }
+    final dev = [
+      for (final r in rel)
+        2 * math.acos((r[0] * m[0] + r[1] * m[1] + r[2] * m[2] + r[3] * m[3]).abs().clamp(-1.0, 1.0)) * 180 / math.pi
+    ];
+    motion = math.max(motion, robustMax(dev));
   }
   return CalQuality(tilt, gyro, motion, good.length);
 }

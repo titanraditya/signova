@@ -15,7 +15,7 @@ const _intro = [
     Icons.sign_language_rounded,
     'Isyarat ke suara',
     'Isyarat jadi suara',
-    'Signova membaca gerakan tangan dari glove, mengenali huruf dan kata BISINDO, lalu menampilkannya sebagai '
+    'Signova membaca gerakan tangan dari smart ring & wristband, mengenali huruf dan kata BISINDO, lalu menampilkannya sebagai '
         'teks dan mengucapkannya ke lawan bicara.',
   ),
   _Intro(
@@ -30,7 +30,7 @@ const _intro = [
     'Dua arah',
     'Percakapan dua arah',
     'Ucapan lawan bicara tampil sebagai teks. Papan komunikasi berisi frasa cepat yang bisa diketuk kapan saja, '
-        'juga tanpa glove.',
+        'juga tanpa smart ring & wristband.',
   ),
 ];
 

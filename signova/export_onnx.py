@@ -5,7 +5,7 @@ per-channel normalisation and the softmax are baked in, so the app only computes
 
   letters_<set>.onnx       input  "features" (N, 23 | 47) float32   = signova.letters.features(q)
                            output "probs"    (N, C)
-  letters_<set>_glove.onnx same, from models/letters_glove/mlp_<set>_ft.pt (if it exists)
+  letters_<set>_glove.onnx same, from models/letters_glove_hinge/mlp_<set>_ft.pt (if it exists)
   words_<dir>_<arch>.onnx  input  "window"   (B, 64, 27 | 30) float32 = signova.dataset.features(...)
                                   per frame, window resampled to 64 frames (slerp)
                            output "probs"    (B, C) = mean softmax of the 5 LOSO checkpoints
@@ -34,7 +34,8 @@ OUT_DIR = ROOT / "models" / "onnx"
 OPSET = 18
 LETTER_SETS = ("one10", "all26", "two26")
 # glove fine-tuned letter models (signova.letters_finetune), exported when present
-GLOVE_DIR = ROOT / "models" / "letters_glove"
+# since 2026-12-17: trained on clips rebuilt with the hinge drift tracker (models/letters_glove = old tracker)
+GLOVE_DIR = ROOT / "models" / "letters_glove_hinge"
 WORD_MODELS = (("phase3_combined", "cnn27"), ("phase3_combined", "cnn30"),
                ("phase3", "cnn27"), ("phase3", "cnn30"))
 

@@ -272,7 +272,7 @@ class SignDetailScreen extends StatelessWidget {
                   info(
                     entry.twoHanded ? Icons.sign_language_rounded : Icons.back_hand_rounded,
                     entry.twoHanded ? 'Dua tangan' : 'Satu tangan (kanan)',
-                    entry.twoHanded ? 'Dikenali paling baik setelah glove kiri tersedia.' : 'Cukup dengan glove kanan.',
+                    entry.twoHanded ? 'Dikenali paling baik setelah wristband kiri tersedia.' : 'Cukup dengan wristband kanan.',
                   ),
                   info(Icons.dataset_outlined, 'Dipelajari dari', entry.source),
                   info(

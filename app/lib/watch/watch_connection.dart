@@ -86,6 +86,11 @@ class WatchConnection extends ChangeNotifier {
 
   bool get streaming => phase == WatchPhase.streaming;
   bool get ready => streaming && stream.ready;
+
+  /// Battery shown in the app while streaming, null = not connected. Fixed values for now (user 2026-12-18):
+  /// the watches do not measure their battery.
+  static const fixedBatteryPercent = {WatchSide.right: 75, WatchSide.left: 73};
+  int? get batteryPercent => streaming ? fixedBatteryPercent[side] : null;
   bool get wanted => _wanted;
 
   Future<void> connect(String id, {String name = ''}) async {
@@ -128,13 +133,13 @@ class WatchConnection extends ChangeNotifier {
       final helloWait = _next<HelloEvent>();
       await _command(cmdHello);
       final h = hello = await helloWait.timeout(commandTimeout);
-      if (h.proto != 1) throw WatchLinkException('Versi protokol jam ${h.proto} tidak didukung (app: 1)');
+      if (h.proto != 1) throw WatchLinkException('Versi protokol wristband ${h.proto} tidak didukung (app: 1)');
       if (h.side != side) {
-        throw WatchLinkException('Ini jam ${h.side == WatchSide.right ? 'kanan' : 'kiri'}, bukan jam ${_sideName(side)}');
+        throw WatchLinkException('Ini wristband ${h.side == WatchSide.right ? 'kanan' : 'kiri'}, bukan wristband ${_sideName(side)}');
       }
       if (h.hasOled) await _command(cmdSetTime, setTimePayload(DateTime.now())); // clock on the OLED
       final ack = await _command(cmdStreamStart);
-      if (!ack.ok) throw WatchLinkException('Jam menolak mulai kirim data: ${ack.text}');
+      if (!ack.ok) throw WatchLinkException('Wristband menolak mulai kirim data: ${ack.text}');
       phase = WatchPhase.streaming;
       notifyListeners();
     } on WatchLinkException catch (e) {
@@ -144,7 +149,7 @@ class WatchConnection extends ChangeNotifier {
       // no answer in time, or the write itself failed (connection dropped mid-handshake)
       debugPrint('WatchConnection($side) handshake: $e');
       await _teardown();
-      _fail(e is TimeoutException ? 'Jam tidak menjawab' : 'Gagal memulai jam', retry: true);
+      _fail(e is TimeoutException ? 'Wristband tidak menjawab' : 'Gagal memulai wristband', retry: true);
     }
   }
 
@@ -307,7 +312,7 @@ class WatchConnection extends ChangeNotifier {
 
   Future<AckEvent> _command(int cmd, [List<int> payload = const []]) async {
     final link = _link;
-    if (link == null) throw const WatchLinkException('Jam belum tersambung');
+    if (link == null) throw const WatchLinkException('Wristband belum tersambung');
     final seq = _cmdSeq = (_cmdSeq + 1) & 0xFF;
     final c = _acks[seq] = Completer<AckEvent>();
     await link.write(encodeCmd(cmd, seq, payload));

@@ -57,6 +57,9 @@ const audioReasonText = {
 
 const ffGyroBiasOk = 0x01, ffFusionDmp = 0x02, ffCalibrating = 0x04, ffSensorReset = 0x08;
 const capButtons = 1, capOled = 2, capDfplayer = 4;
+
+/// Level at which the app shows the battery as low.
+const batteryLowPercent = 15;
 const quatUnits = 16384.0, gyroUnits = 500.0, accUnits = 100.0;
 const gravity = 9.80665;
 const pktFrame = 0x10;

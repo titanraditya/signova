@@ -8,6 +8,7 @@ import '../watch/glove_hub.dart';
 import '../watch/link.dart';
 import '../watch/protocol.dart';
 import '../watch/watch_connection.dart';
+import '../widgets/glove_status_bar.dart' show BatteryBadge;
 
 const sensorNames = ['Palm', 'Jempol', 'Telunjuk', 'Tengah', 'Manis', 'Kelingking'];
 
@@ -30,8 +31,8 @@ class GloveScreen extends StatelessWidget {
               children: [
                 PageHeader(
                   padding: const EdgeInsets.fromLTRB(0, 12, 0, 14),
-                  title: 'Glove',
-                  subtitle: 'Jam kanan & kiri',
+                  title: 'Smart ring & wristband',
+                  subtitle: 'Wristband kanan & kiri',
                   leading: NeuIconButton(
                     icon: Icons.arrow_back_rounded,
                     tooltip: 'Kembali',
@@ -48,9 +49,9 @@ class GloveScreen extends StatelessWidget {
                   )
                 else ...[
                   _AdapterBanner(hub: hub),
-                  _WatchCard(conn: hub.right, title: 'Jam kanan'),
+                  _WatchCard(conn: hub.right, title: 'Wristband kanan'),
                   const SizedBox(height: 12),
-                  _WatchCard(conn: hub.left, title: 'Jam kiri'),
+                  _WatchCard(conn: hub.left, title: 'Wristband kiri'),
                   const SizedBox(height: 16),
                   _ScanCard(hub: hub),
                   if (hub.right.streaming || hub.left.streaming) ...[
@@ -58,11 +59,11 @@ class GloveScreen extends StatelessWidget {
                     _CalibrationCard(hub: hub),
                   ],
                 ],
-                const SectionTitle('Tanpa glove'),
+                const SectionTitle('Tanpa smart ring & wristband'),
                 NeuBox(
                   child: SoftButton(
                     key: const Key('use_mock'),
-                    label: 'Coba dengan glove tiruan',
+                    label: 'Coba dengan perangkat tiruan',
                     icon: Icons.science_outlined,
                     expand: true,
                     onPressed: glove.source == GloveSource.mock ? null : () => glove.useDemo(GloveSource.mock),
@@ -185,6 +186,10 @@ class _WatchCard extends StatelessWidget {
               style: TextStyle(fontSize: 12.5, color: t.warn, fontWeight: FontWeight.w700),
             ),
           ],
+          if (c.batteryPercent != null) ...[
+            const SizedBox(height: 10),
+            _BatteryLine(percent: c.batteryPercent!, side: side),
+          ],
           if (c.streaming && raw != null) ...[
             const SizedBox(height: 10),
             Text(
@@ -212,6 +217,33 @@ class _WatchCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _BatteryLine extends StatelessWidget {
+  const _BatteryLine({required this.percent, required this.side});
+
+  final int percent;
+  final String side;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = SignovaTokens.of(context);
+    final low = percent <= batteryLowPercent;
+    final color = low ? const Color(0xFFE5484D) : t.muted;
+    return Row(
+      key: Key('battery_$side'),
+      children: [
+        Icon(BatteryBadge.iconFor(percent), size: 18, color: color),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'Baterai $percent%${low ? ' · lemah, segera isi ulang' : ''}',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: color),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -267,14 +299,14 @@ class _ScanCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Nyalakan jam. Jam kanan wajib; jam kiri menambah huruf dua tangan. '
-            'Jam yang pernah tersambung tersambung sendiri saat app dibuka.',
+            'Nyalakan wristband. Wristband kanan wajib; wristband kiri menambah huruf dua tangan. '
+            'Wristband yang pernah tersambung tersambung sendiri saat app dibuka.',
             style: TextStyle(fontSize: 13, color: t.ink2, fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: 14),
           GradientButton(
             key: const Key('scan_watches'),
-            label: hub.scanning ? 'Mencari…' : 'Cari & sambungkan jam',
+            label: hub.scanning ? 'Mencari…' : 'Cari & sambungkan wristband',
             icon: Icons.bluetooth_searching_rounded,
             expand: true,
             onPressed: hub.scanning || both ? null : hub.scanAndConnect,
@@ -286,7 +318,7 @@ class _ScanCard extends StatelessWidget {
           if (!hub.scanning && hub.found.isEmpty && hub.scanError == null && !both && _searched(hub)) ...[
             const SizedBox(height: 8),
             Text(
-              'Tidak ada jam ditemukan. Pastikan jam menyala dan tidak sedang tersambung ke laptop.',
+              'Tidak ada wristband ditemukan. Pastikan wristband menyala dan tidak sedang tersambung ke laptop.',
               style: TextStyle(color: t.muted, fontWeight: FontWeight.w600, fontSize: 12.5),
             ),
           ],
@@ -317,8 +349,8 @@ class _ScanCard extends StatelessWidget {
 /// Which letter model recognises the glove: fine-tuned on glove recordings or still the video model.
 String? letterModelLabel(String? name) => switch (name) {
   null => null,
-  final n when n.endsWith('_glove') => 'Model huruf: hasil latih glove (${n.contains('two26') ? '26 huruf' : '10 huruf satu tangan'})',
-  final n => 'Model huruf: dari video, belum dilatih dengan glove (${n.contains('two26') ? '26 huruf' : '10 huruf'})',
+  final n when n.endsWith('_glove') => 'Model huruf: hasil latih smart ring & wristband (${n.contains('two26') ? '26 huruf' : '10 huruf satu tangan'})',
+  final n => 'Model huruf: dari video, belum dilatih dengan smart ring & wristband (${n.contains('two26') ? '26 huruf' : '10 huruf'})',
 };
 
 class _CalibrationCard extends StatelessWidget {
@@ -352,9 +384,9 @@ class _CalibrationCard extends StatelessWidget {
               const SizedBox(width: 14),
               Expanded(
                 child: Text(
-                  'Tangan datar (mis. di meja), telapak ke bawah, jari lurus ke depan. Tahan diam 2 detik; '
-                  'kalibrasi miring/bergerak ditolak dan diulang otomatis. '
-                  'Di jam kanan: tahan tombol B1.',
+                  'Tangan datar (mis. di meja), telapak ke bawah, jari lurus ke depan, lalu diam sebentar (±1 detik). '
+                  'Selama tangan miring atau bergerak, kalibrasi menunggu dan menampilkan alasannya. '
+                  'Di wristband kanan: tahan tombol B1.',
                   style: TextStyle(fontSize: 13.5, color: t.ink2, fontWeight: FontWeight.w500),
                 ),
               ),
@@ -415,7 +447,7 @@ class ReplayCard extends StatelessWidget {
             Text(
               app.replay.entries.isEmpty
                   ? 'Belum ada klip. Jalankan tools/export_app_assets.py lalu build ulang app.'
-                  : 'Klip IMU virtual dari video diputar 50 Hz seolah-olah dari glove.',
+                  : 'Klip IMU virtual dari video diputar 50 Hz seolah-olah dari smart ring & wristband.',
               style: TextStyle(fontSize: 13.5, color: t.ink2, fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 14),

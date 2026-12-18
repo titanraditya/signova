@@ -77,7 +77,7 @@ class MoreScreen extends StatelessWidget {
               ),
               SettingRow(
                 label: 'Kecepatan suara HP',
-                hint: 'Suara keluar dari speaker jam. HP hanya cadangan saat jam tidak tersambung.',
+                hint: 'Suara keluar dari speaker wristband. HP hanya cadangan saat wristband tidak tersambung.',
                 last: true,
                 trailing: IconButton(
                   tooltip: 'Coba suara',
@@ -164,7 +164,7 @@ class MoreScreen extends StatelessWidget {
                 trailing: Switch(value: s.dataConsent, onChanged: (v) => s.dataConsent = v),
               ),
               SettingRow(
-                label: 'Glove & kalibrasi',
+                label: 'Smart ring, wristband & kalibrasi',
                 last: true,
                 trailing: Icon(Icons.chevron_right_rounded, color: t.muted),
                 onTap: () => openGloveScreen(context),
@@ -197,7 +197,7 @@ class MoreScreen extends StatelessWidget {
                   context: context,
                   applicationName: 'Signova',
                   applicationVersion: '0.1.0',
-                  children: const [Text('Penerjemah BISINDO dari glove IMU. Semua pemrosesan di HP.')],
+                  children: const [Text('Penerjemah BISINDO dari smart ring & wristband (IMU). Semua pemrosesan di HP.')],
                 ),
               ),
             ]),

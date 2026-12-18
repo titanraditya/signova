@@ -73,6 +73,12 @@ class GloveHub extends ChangeNotifier {
 
   bool get anyWanted => right.wanted || left.wanted;
 
+  /// Lowest battery of the connected watches (0..100), null = none known.
+  int? get batteryPercent {
+    final known = [right.batteryPercent, left.batteryPercent].whereType<int>();
+    return known.isEmpty ? null : known.reduce((a, b) => a < b ? a : b);
+  }
+
   WatchConnection of(WatchSide s) => s == WatchSide.right ? right : left;
 
   void _changed() => notifyListeners();

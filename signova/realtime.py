@@ -868,21 +868,19 @@ class GloveStream:
     number (20 ms per frame, lost frames counted): USB lines arrive in bursts, PC time would jitter.
     `mirror` (left watch): frames are mirrored to a right hand first (`watch.mirror_frame`), as the left
     hand is in the training data; `raw_sink` still gets the unmirrored frame.
-    `cal_limits` (default `watch.CAL_LIMITS`, None = accept anything): a calibration window with the palm tilted
-    or the hand / fingers moving is refused and retried after `CAL_RETRY_S` - forever while there is no
-    calibration yet, at most `CAL_RETRIES` times for a recalibration (then the previous one stays).
+    `cal_limits` (default `watch.CAL_LIMITS`, None = accept anything): the calibration takes the first still,
+    roughly flat `cal_seconds` window (sliding, checked every 0.1 s; `watch.GloveMonitor`). The first calibration
+    searches until it finds one; a recalibration gives up after `CAL_RECAL_TIMEOUT_S` and keeps the previous one.
     """
 
-    CAL_RETRY_S = 0.5
-    CAL_RETRIES = 3
+    CAL_RECAL_TIMEOUT_S = 8.0
 
-    def __init__(self, side: str = "R", cal_delay: float = 2.0, cal_seconds: float = 1.5, mirror: bool = False,
+    def __init__(self, side: str = "R", cal_delay: float = 2.0, cal_seconds: float = 1.0, mirror: bool = False,
                  cal_limits: dict | None | str = "default"):
         from signova import watch as W
         self.W = W
         self.side, self.mirror = side, mirror
         self.mon = W.GloveMonitor(label=side, cal_limits=W.CAL_LIMITS if cal_limits == "default" else cal_limits)
-        self._retries = 0
         self.seq = W.SeqTracker()
         self.cal_at: float | None = cal_delay
         self.cal_seconds = cal_seconds
@@ -893,7 +891,6 @@ class GloveStream:
 
     def recalibrate(self, delay: float = 1.0) -> None:
         self.cal_at = (self.t or 0.0) + delay
-        self._retries = 0
         self.msg = "Kalibrasi ulang: tahan tangan DATAR & diam..."
 
     @property
@@ -908,24 +905,22 @@ class GloveStream:
         if self.mirror:
             wf = self.W.mirror_frame(wf)
         if self.cal_at is not None and self.t >= self.cal_at:
-            self.mon.start_calibration(self.cal_seconds)
+            self.mon.start_calibration(self.cal_seconds,
+                                       timeout=None if self.mon.cal is None else self.CAL_RECAL_TIMEOUT_S)
             self.cal_at = None
             self.msg = "Kalibrasi... tahan tangan datar & diam"
         had = self.mon.cal
         self.mon.on_frame(wf, self.t)
+        if self.mon.calibrating and self.mon.cal_hint:
+            self.msg = "Kalibrasi... tahan tangan datar & diam (" + self.mon.cal_hint + ")"
         if self.mon.cal_message:
             self.msg = self.mon.cal_message
             self.mon.cal_message = None
             if self.mon.cal is not None and self.mon.cal is not had:
                 self.cal_version += 1
-                self._retries = 0
-            elif "DITOLAK" in self.msg:
-                if self.mon.cal is None or self._retries < self.CAL_RETRIES:
-                    self._retries += 1
-                    self.cal_at = self.t + self.CAL_RETRY_S
-                    self.msg = "Kalibrasi " + self.msg.replace("kalibrasi pose ", "") + " - coba lagi..."
-                else:
-                    self.msg = "Kalibrasi ulang gagal, kalibrasi LAMA tetap dipakai (tekan c untuk mencoba lagi)"
+            elif "GAGAL" in self.msg and self.mon.cal is not None:
+                self.msg = ("Kalibrasi ulang gagal (" + self.msg.split(": ", 1)[-1] +
+                            "), kalibrasi LAMA tetap dipakai (tekan c untuk mencoba lagi)")
         cal = self.mon.cal
         if cal is None or self.mon.calibrating:
             return None
@@ -1558,11 +1553,16 @@ def cmd_webcam(args):
         cv2.destroyAllWindows()
 
 
+# Glove fine-tuned letter models: since 2026-12-17 trained on clips rebuilt with the hinge drift tracker
+# (tools/rebuild_glove_letters.py), matching the runtime pipeline; models/letters_glove = old tracker, kept.
+GLOVE_LETTER_DIR = ROOT / "models/letters_glove_hinge"
+
+
 def cmd_glove(args):
     from signova import wl_bisindo as wl
     if args.letter_model is None:      # one watch: 10 one-hand letters; two watches: all 26 (two-hand model)
         name = "mlp_two26" if args.left else "mlp_one10"
-        ft = ROOT / f"models/letters_glove/{name}_ft.pt"
+        ft = GLOVE_LETTER_DIR / f"{name}_ft.pt"
         args.letter_model = ft if ft.exists() else ROOT / f"models/letters/{name}.pt"
     print(f"model huruf: {args.letter_model.relative_to(ROOT) if args.letter_model.is_relative_to(ROOT) else args.letter_model}")
     word_paths = sorted((ROOT / args.word_dir / args.word_arch).glob("test_signer*.pt"))
@@ -1764,8 +1764,8 @@ def main(argv=None):
     g.add_argument("--mode", choices=["letter", "word", "auto"], default="letter")
     # right glove only -> one-hand letter model (C E I J L O R U V Z)
     g.add_argument("--letter-model", type=Path, default=None,
-                   help="default: the glove fine-tuned model models/letters_glove/mlp_one10_ft.pt if it exists, "
-                        "else models/letters/mlp_one10.pt")
+                   help="default: the glove fine-tuned model models/letters_glove_hinge/mlp_one10_ft.pt "
+                        "(two watches: mlp_two26_ft.pt) if it exists, else models/letters/mlp_one10.pt")
     g.add_argument("--word-arch", default="cnn27")
     g.add_argument("--word-dir", default="models/phase3_combined",
                    help="models/phase3 (WL 32 words) or models/phase3_combined (+40 Kata, 63 words)")

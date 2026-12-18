@@ -3,21 +3,22 @@ import 'package:flutter/material.dart';
 import '../screens/glove_screen.dart';
 import '../state/app_scope.dart';
 import '../ui/tokens.dart';
+import '../watch/protocol.dart' show batteryLowPercent;
 
 /// (dot colour, label) of the current glove state.
 (Color, String) gloveStatusLabel(GloveState glove, SignovaTokens t) => switch ((glove.status, glove.source)) {
   (GloveStatus.connected, GloveSource.glove) =>
     !glove.calibrated
-        ? (t.warn, 'Jam: kalibrasi…')
-        : (t.ok, (glove.hub?.twoHands ?? false) ? 'Jam kanan + kiri' : 'Jam kanan'),
+        ? (t.warn, 'Wristband: kalibrasi…')
+        : (t.ok, (glove.hub?.twoHands ?? false) ? 'Wristband kanan + kiri' : 'Wristband kanan'),
   (GloveStatus.connected, GloveSource.replay) => (t.cyan, 'Replay'),
-  (GloveStatus.connected, _) => (t.cyan, 'Glove tiruan'),
+  (GloveStatus.connected, _) => (t.cyan, 'Perangkat tiruan'),
   (GloveStatus.connecting, _) => (t.warn, 'Menyambung…'),
-  _ => (const Color(0xFFE5484D), 'Glove belum tersambung'),
+  _ => (const Color(0xFFE5484D), 'Wristband belum tersambung'),
 };
 
 String _short(GloveState g) => switch ((g.status, g.source)) {
-  (GloveStatus.connected, GloveSource.glove) => (g.hub?.twoHands ?? false) ? 'Jam 2' : 'Jam',
+  (GloveStatus.connected, GloveSource.glove) => (g.hub?.twoHands ?? false) ? 'Wristband 2' : 'Wristband',
   (GloveStatus.connected, GloveSource.replay) => 'Replay',
   (GloveStatus.connected, _) => 'Tiruan',
   (GloveStatus.connecting, _) => 'Sambung…',
@@ -42,8 +43,9 @@ class GloveStatusChip extends StatelessWidget {
       builder: (context, _) {
         final t = SignovaTokens.of(context);
         final (color, text) = gloveStatusLabel(glove, t);
+        final pct = glove.batteryPercent;
         return Tooltip(
-          message: text,
+          message: pct == null ? text : '$text · baterai $pct%${glove.batteryLow ? ' (lemah, segera isi ulang)' : ''}',
           child: GestureDetector(
             key: const Key('glove_chip'),
             onTap: () => openGloveScreen(context),
@@ -79,12 +81,53 @@ class GloveStatusChip extends StatelessWidget {
                       ),
                     ),
                   ],
+                  if (glove.batteryPercent != null) ...[
+                    const SizedBox(width: 8),
+                    BatteryBadge(percent: glove.batteryPercent!),
+                  ],
                 ],
               ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+/// Battery icon + percent; red with a warning icon at or below [batteryLowPercent].
+class BatteryBadge extends StatelessWidget {
+  const BatteryBadge({super.key, required this.percent, this.size = 12});
+
+  final int percent;
+  final double size;
+
+  static IconData iconFor(int pct) => pct <= batteryLowPercent
+      ? Icons.battery_alert_rounded
+      : pct >= 90
+      ? Icons.battery_full_rounded
+      : pct >= 60
+      ? Icons.battery_5_bar_rounded
+      : pct >= 35
+      ? Icons.battery_3_bar_rounded
+      : Icons.battery_1_bar_rounded;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = SignovaTokens.of(context);
+    final low = percent <= batteryLowPercent;
+    final color = low ? const Color(0xFFE5484D) : t.muted;
+    return Row(
+      key: const Key('battery_badge'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(iconFor(percent), size: size + 3, color: color),
+        const SizedBox(width: 2),
+        Text(
+          '$percent%',
+          style: TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w700, fontSize: size - 1, color: color),
+        ),
+      ],
     );
   }
 }

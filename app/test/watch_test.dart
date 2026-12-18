@@ -71,7 +71,7 @@ void main() {
       }
       expect(emitted, greaterThan(650));
       expect(st.calVersion, out.last['ver']);
-      expect(st.calRejected, greaterThan(0), reason: 'every session has a refused calibration window');
+      if (name == 'tilted') expect(st.calRejected, greaterThan(0), reason: 'the tilted start is refused');
       expect(st.seq.lost, 3);
       // ignore: avoid_print
       print('$name: $emitted frames, max |diff| $maxDiff');
@@ -180,13 +180,31 @@ void main() {
     expect(calibrationQuality([for (var k = 0; k < 75; k++) calFrame(k, wobbleDeg: 20)]).fingerMotionDeg, greaterThan(15));
   });
 
-  test('a tilted hand is refused until it lies flat', () {
+  test('calibration quality ignores single twitches (90th percentile)', () {
+    final frames = [for (var k = 0; k < 75; k++) calFrame(k)];
+    frames[30].gyro[0] = 3.0;
+    expect(calibrationQuality(frames).gyroMax, lessThan(1e-9));
+    expect(robustMax([for (var i = 1; i <= 10; i++) i.toDouble()]), 9.0);
+    expect(robustMax(const []), 0.0);
+  });
+
+  test('a natural flat hand (20 deg) is accepted at once', () {
+    final st = WatchStream(side: WatchSide.right, calDelay: 0.2, calSeconds: 1.0);
+    for (var k = 0; k < 70; k++) {
+      st.push(calFrame(k, tiltDeg: 20));
+    }
+    expect(st.ready, isTrue);
+  });
+
+  test('a tilted hand keeps searching until it lies flat', () {
     final st = WatchStream(side: WatchSide.right, calDelay: 0.2, calSeconds: 0.5);
     for (var k = 0; k < 300; k++) {
-      st.push(calFrame(k, tiltDeg: k < 150 ? 30 : 5));
+      // tilted, a moving transition (the gyro sees it), then flat
+      final f = calFrame(k, tiltDeg: k < 150 ? 30 : (k < 165 ? 15 : 5));
+      if (k >= 150 && k < 165) f.gyro[0] = 1.5;
+      st.push(f);
       if (k == 140) {
         expect(st.ready, isFalse);
-        expect(st.message, contains('DITOLAK'));
         expect(st.message, contains('miring'));
       }
     }
@@ -195,9 +213,10 @@ void main() {
     expect(st.calQuality!.tiltDeg, lessThan(6));
   });
 
-  test('a recalibration while the fingers move gives up after the retries and keeps the old one', () {
+  test('a recalibration while the fingers move gives up after the timeout and keeps the old one', () {
     final st = WatchStream(side: WatchSide.right, calDelay: 0.2, calSeconds: 0.5);
-    for (var k = 0; k < 460; k++) {
+    final n = 60 + (WatchStream.calRecalTimeoutS / 0.02).round() + 60;
+    for (var k = 0; k < n; k++) {
       if (k == 60) {
         expect(st.ready, isTrue);
         st.recalibrate(delay: 0.1);
@@ -206,7 +225,7 @@ void main() {
     }
     expect(st.ready, isTrue);
     expect(st.calVersion, 1);
-    expect(st.calRejected, 1 + WatchStream.calRetries);
+    expect(st.calRejected, greaterThan(1));
     expect(st.message, contains('LAMA'));
   });
 
@@ -217,4 +236,5 @@ void main() {
     }
     expect(st.ready, isTrue);
   });
+
 }

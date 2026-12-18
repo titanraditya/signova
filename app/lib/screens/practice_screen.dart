@@ -10,7 +10,7 @@ void openPractice(BuildContext context, SignEntry entry) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => PracticeScreen(entry: entry)));
 
 const _sourceLabels = {
-  PracticeSource.glove: 'Glove',
+  PracticeSource.glove: 'Wristband',
   PracticeSource.demo: 'Contoh',
   PracticeSource.simulation: 'Simulasi',
 };
@@ -122,18 +122,18 @@ class _PracticeScreenState extends State<PracticeScreen> {
                   const SizedBox(height: 10),
                   Text(
                     switch (c.source) {
-                      PracticeSource.glove => 'Tekan Mulai, lalu peragakan isyarat dengan glove dalam 8 detik.',
+                      PracticeSource.glove => 'Tekan Mulai, lalu peragakan isyarat dengan smart ring & wristband dalam 8 detik.',
                       PracticeSource.demo =>
                         'Memutar rekaman contoh isyarat ini (data latih) ke pengenal: begini peragaan yang '
-                            'dikenali. Latihan sungguhan memakai glove.',
-                      PracticeSource.simulation => 'Tanpa glove: pilih hasil yang ingin dicoba untuk melihat alurnya.',
+                            'dikenali. Latihan sungguhan memakai smart ring & wristband.',
+                      PracticeSource.simulation => 'Tanpa smart ring & wristband: pilih hasil yang ingin dicoba untuk melihat alurnya.',
                     },
                     style: TextStyle(fontSize: 13, color: t.ink2, fontWeight: FontWeight.w500),
                   ),
                   if (e.twoHanded) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'Isyarat dua tangan: dengan glove kanan saja hasilnya bisa meleset.',
+                      'Isyarat dua tangan: dengan wristband kanan saja hasilnya bisa meleset.',
                       style: TextStyle(fontSize: 12.5, color: t.warn, fontWeight: FontWeight.w700),
                     ),
                   ],

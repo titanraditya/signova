@@ -120,14 +120,14 @@ class _Chat extends StatelessWidget {
               const IconOrb(Icons.sign_language_rounded, size: 76),
               const SizedBox(height: 20),
               Text(
-                gloveReady ? 'Mulai berisyarat' : 'Glove belum tersambung',
+                gloveReady ? 'Mulai berisyarat' : 'Wristband belum tersambung',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: t.ink),
               ),
               const SizedBox(height: 6),
               Text(
                 gloveReady
                     ? 'Isyarat Anda muncul di kanan, ucapan lawan bicara di kiri.'
-                    : 'Hubungkan glove, atau coba dulu dengan glove tiruan.',
+                    : 'Hubungkan wristband, atau coba dulu dengan perangkat tiruan.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13.5, color: t.muted, fontWeight: FontWeight.w600),
               ),
@@ -733,7 +733,7 @@ class _SimulationTray extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: MonoChip('Simulasi glove tiruan', color: t.muted),
+            child: MonoChip('Simulasi perangkat tiruan', color: t.muted),
           ),
           SizedBox(
             height: 48,

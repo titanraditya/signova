@@ -532,6 +532,34 @@ kriteria selesai terpenuhi dan user menyetujui.**
    > kalibrasi ulang di sesi kanan/kiri kini ditolak karena jari mulai menekuk → `cal_version` akhir 1). Tes baru Python & Dart: miring
    > ditolak lalu diterima, kalibrasi ulang menyerah setelah 3 kali. `flutter test` 112 lulus. Versi app 1.0.1+2. APK
    > `dist/signova-1.0.1_2-arm64.apk` (56 MB) & `-arm32.apk` (46 MB), berisi `letters_two26_glove`, tanpa klip replay. Belum dicoba di HP.
+   > **Revisi kalibrasi "selalu ditolak tidak diam"** (revisi yang diterima user, 2026-12-17): dari 46 jendela yang ditolak di rekaman asli,
+   > 36 karena miring (20 dengan tangan diam sempurna, miring 16–20°; pose datar alami terbaca 9–20°). Kini (Python `watch.GloveMonitor` /
+   > `realtime.GloveStream` = Dart `WatchStream`): **jendela bergeser** 1 s dicek tiap 0,1 s (`CAL_CHECK_EVERY`), diterima begitu lolos,
+   > alasan tampil langsung; kalibrasi pertama mencari tanpa batas, kalibrasi ulang menyerah setelah 8 s (kalibrasi lama dipakai);
+   > gyro & gerak jari = **persentil-90** (`robust_max`); batas miring **25°** (miring saat kalibrasi tidak masuk fitur). Replay rekaman
+   > asli: diterima 3,0 s (= jeda 2 s + 1 s) di 10/12 aliran (dulu s.d. 33–43 s). Python 81 test, `flutter test` 119 lulus (masuk APK 1.0.3).
+   > **Pelacak drift engsel** (2026-12-17, laporan user: huruf tak terbaca setelah lepas-pasang): antar sesi telunjuk/tengah stabil,
+   > manis/kelingking/jempol bergeser 50–78°, sebagian besar arah sumbu tekuk → **heading jari hanyut** dalam sesi (manis `_002300`
+   > +80° → −159°, kelingking `_003110` +78° → −34°), tak terkoreksi karena pelacak lama butuh jari lurus & palm datar. Kini
+   > `PoseCalibration.drift_mode = "hinge"` (Dart `driftMode`): sumbu engsel jari (Y sensor, tak berubah saat menekuk) ditarik ke Y palm
+   > di sekitar Z dunia (τ 5 s), juga saat jari terlipat & palm tegak (kecuali Y palm ≥ 0,87 vertikal); jempol tetap tak dilacak.
+   > Replay 4 sesi (kalibrasi sama): beda antar sesi manis 67 → 43°, kelingking 48 → 40°, telunjuk 18 → 14°; nearest-centroid antar sesi
+   > +7–11 poin. Dart = Python 3e-14. Jempol (roll ±45°) masih terbuka.
+   > **Klip & model dibangun ulang** (diminta user 2026-12-17): `tools/rebuild_glove_letters.py` memutar ulang `data/glove/raw` lewat
+   > `GloveStream` versi kini (kalibrasi bergeser + engsel), memotong klip di waktu log, kiri diselaraskan per sesi lewat arah gravitasi
+   > telapak kiri vs klip lama (galat 0,2–0,3°) → `data/glove_hinge/letters` (446 klip, semua ok; `data/glove` tak disentuh).
+   > `letters_finetune --set two26 --glove data/glove_hinge --models models/letters_glove_hinge --reports reports/letters_glove_hinge`
+   > (6 sesi sama) → `models/letters_glove_hinge/mlp_two26_ft_20261217_221326.pt` (= `mlp_two26_ft.pt`). Per sesi uji, per klip, ft lama → baru:
+   > satu tangan _235129 0,88 → 0,84, _002300 0,73 → 0,58, _003110 0,64 → 0,79, _063929 1,00 → 1,00; dua tangan _222033 0,46 → 0,65,
+   > _064624 0,69 → 0,83; keseluruhan huruf 0,67 → **0,76**, idle 0,83 → 0,89, satu tangan + kiri istirahat 0,74 → 0,73. Terlemah: H 0,38,
+   > M 0,34, P 0,37, U 0,39, Z 0,58. one10 juga dilatih ulang (6 sesi, `--skip-eval`) → `mlp_one10_ft_20261217_223817.pt`.
+   > **Bawaan sejak 2026-12-17 (keputusan user)**: `realtime.GLOVE_LETTER_DIR` & `export_onnx.GLOVE_DIR` = `models/letters_glove_hinge`
+   > (folder lama `models/letters_glove` tetap disimpan); app `letters_{one10,two26}_glove.onnx` dari model baru (ORT vs torch ≤ 7,8e-7).
+   > App 1.0.3+4: kalibrasi bergeser + pelacak engsel + model baru; `flutter test` 119 lulus; APK `dist/signova-1.0.3_4-arm{64,32}.apk`.
+   > **Istilah perangkat di app** (keputusan user 2026-12-17): teks yang dilihat pengguna tidak lagi memakai "glove" / "jam": per tangan
+   > = **wristband** (Wristband kanan/kiri, Hubungkan wristband), perangkat keseluruhan = **smart ring & wristband**, mode simulasi =
+   > **perangkat tiruan**. Hanya teks app; nama kode, folder data, kolom CSV `source=glove`, nama model, dokumen & alat laptop tetap.
+   > App 1.0.4+5 (= 1.0.3 + istilah baru + petunjuk kalibrasi ±1 detik): `flutter test` 119 lulus; APK `dist/signova-1.0.4_5-arm{64,32}.apk`.
    > **Huruf langsung diucapkan** (permintaan user 2026-12-17): `AppSettings.speakLettersNow` (bawaan nyala; Pengaturan › Suara
    > "Ucapkan huruf langsung"): tiap huruf diucapkan saat dikenali, diantrekan (`Speaker.speak(queue:)` → jam PLAY `append`,
    > TTS `setQueueMode(1)`; kata tetap memotong), tanpa kartu per huruf, huruf tingkat Hold tidak diucapkan; ejaan selesai → kata

@@ -30,7 +30,7 @@ class _BoardScreenState extends State<BoardScreen> {
           if (hidden.isEmpty)
             const Padding(
               padding: EdgeInsets.fromLTRB(24, 8, 24, 16),
-              child: Text('Semua frasa yang ada suaranya di jam sudah ada di papan.'),
+              child: Text('Semua frasa yang ada suaranya di wristband sudah ada di papan.'),
             ),
           for (final p in hidden)
             SimpleDialogOption(

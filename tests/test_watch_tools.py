@@ -242,6 +242,51 @@ def test_drift_tracking_off_when_palm_not_level():
         np.testing.assert_allclose(cal.finger_yaw[k], v)
 
 
+def _folded_finger_drift(mode, palm_base, seconds=60.0):
+    """Ring finger folded 100-140 deg (as in most letters) with its heading drifting 0.5 deg/s; returns the worst
+    hinge error (deg, after 20 s) and the last bend error."""
+    dt = 0.02
+    cal = W.PoseCalibration.from_frames([make_frame([[1.0, 0, 0, 0]] * 6)] * 10)
+    cal.drift_mode = mode
+    worst, flex_err = 0.0, None
+    for k in range(int(seconds / dt)):
+        t = k * dt
+        palm = quat_mul(palm_base, quat_mul(rotz(10 * np.sin(0.3 * t)), rotx(10 * np.sin(0.2 * t))))
+        bend = 120 + 20 * np.sin(0.8 * t)
+        q6 = [palm] + [quat_mul(palm, roty(bend))] * 5
+        q6[4] = quat_mul(rotz(0.5 * t), q6[4])                     # ring heading drifts (world Z)
+        f = make_frame(q6, seq=k)
+        cal.track(f, dt)
+        yr = quat_to_matrix_np(cal.apply(f)["ring"])[:, 1]
+        if t > 20:
+            worst = max(worst, np.degrees(np.arccos(np.clip(yr[1], -1, 1))))
+        flex_err = abs(cal.flexion(f)["ring"] - bend)
+    return worst, flex_err
+
+
+def test_hinge_tracking_corrects_folded_fingers():
+    """Real sessions (2026-12-17): ring / pinky, folded in most letters, drifted up to 100+ deg in one session
+    because the X-axis tracker needs a straight finger. The hinge tracker keeps them in place - palm level and
+    palm vertical (facing forward) - and leaves the bend itself alone."""
+    for palm_base in (np.array([1.0, 0, 0, 0]), roty(-90)):       # level / fingers up, palm facing forward
+        old, _ = _folded_finger_drift("level", palm_base)
+        new, flex_err = _folded_finger_drift("hinge", palm_base)
+        assert old > 15 and new < 6, (old, new)
+        assert flex_err < 3, flex_err
+
+
+def test_hinge_tracking_off_when_palm_y_vertical():
+    cal = W.PoseCalibration.from_frames([make_frame([[1.0, 0, 0, 0]] * 6)] * 10)
+    cal.drift_mode = "hinge"
+    before = {k: v.copy() for k, v in cal.finger_yaw.items()}
+    palm = rotx(90)                                                  # thumb side up: world Z = hinge axis
+    q6 = [palm] + [quat_mul(palm, quat_mul(rotz(20), roty(60)))] * 5
+    for k in range(500):
+        cal.track(make_frame(q6, seq=k), 0.02)
+    for k, v in before.items():
+        np.testing.assert_allclose(cal.finger_yaw[k], v)
+
+
 def quat_to_matrix_np(q):
     from signova.rotations import quat_to_matrix
     return quat_to_matrix(q)
@@ -433,40 +478,78 @@ def _run_monitor(mon, frames):
         mon.on_frame(f, k * 0.02)
 
 
-def test_monitor_rejects_bad_calibration_only_with_limits():
-    for frames, reason in ((_cal_frames(28.0), "miring"), (_cal_frames(0.0, gyro=1.0), "bergerak"),
-                           (_cal_frames(0.0, finger_wobble_deg=20.0), "jari")):
+def test_calibration_quality_ignores_single_twitches():
+    frames = _cal_frames(0.0)
+    frames[30].gyro = np.array([3.0, 0.0, 0.0])                      # one twitch of 3 rad/s
+    frames[31].q[2] = quat_mul(frames[31].q[2], roty(40.0))           # one finger spike of 40 deg
+    q = W.calibration_quality(frames)
+    assert q["gyro_max"] < 1e-9 and q["finger_motion_deg"] < 1.0
+    assert not W.calibration_problems(q, W.CAL_LIMITS)
+    assert W.robust_max([]) == 0.0 and W.robust_max(range(1, 11)) == 9.0
+
+
+def _run_monitor(mon, frames):
+    for k, f in enumerate(frames):
+        mon.on_frame(f, k * 0.02)
+
+
+def test_monitor_keeps_searching_bad_calibration_only_with_limits():
+    for frames, reason in ((_cal_frames(32.0, n=200), "miring"), (_cal_frames(0.0, gyro=1.0, n=200), "bergerak"),
+                           (_cal_frames(0.0, finger_wobble_deg=20.0, n=200), "jari")):
         mon = W.GloveMonitor(cal_limits=W.CAL_LIMITS)
         mon.start_calibration(1.0)
         _run_monitor(mon, frames)
-        assert mon.cal is None and "DITOLAK" in mon.cal_message and reason in mon.cal_message, mon.cal_message
-        assert mon.cal_quality is not None and mon.cal_rejected == 1
-    mon = W.GloveMonitor(cal_limits=W.CAL_LIMITS)
-    mon.start_calibration(1.0)
-    _run_monitor(mon, _cal_frames(8.0))
-    assert mon.cal is not None and "OK" in mon.cal_message and mon.cal_quality["tilt_deg"] == pytest.approx(8.0, abs=0.5)
-    legacy = W.GloveMonitor()                                  # tools without limits: old behaviour
+        assert mon.cal is None and mon.calibrating and reason in mon.cal_hint, mon.cal_hint
+        assert mon.cal_quality is not None and mon.cal_rejected > 1
+    for tilt in (8.0, 20.0):                                   # natural flat hand reads 9-20 deg: accepted
+        mon = W.GloveMonitor(cal_limits=W.CAL_LIMITS)
+        mon.start_calibration(1.0)
+        _run_monitor(mon, _cal_frames(tilt))
+        assert mon.cal is not None and "OK" in mon.cal_message
+        assert mon.cal_quality["tilt_deg"] == pytest.approx(tilt, abs=0.5)
+    legacy = W.GloveMonitor()                                  # tools without limits: first full window
     legacy.start_calibration(1.0)
-    _run_monitor(legacy, _cal_frames(28.0))
+    _run_monitor(legacy, _cal_frames(40.0))
     assert legacy.cal is not None
 
 
-def test_glove_stream_retries_rejected_calibration():
+def test_monitor_takes_the_first_still_window():
+    """Moving, then still: accepted about one window after the hand stops (no fixed retry rhythm)."""
+    mon = W.GloveMonitor(cal_limits=W.CAL_LIMITS)
+    mon.start_calibration(1.0)
+    frames = _cal_frames(0.0, finger_wobble_deg=25.0, n=87) + _cal_frames(0.0, n=100)
+    for k, f in enumerate(frames):
+        mon.on_frame(f, k * 0.02)
+        if mon.cal is not None:
+            break
+    assert mon.cal is not None and 87 + 40 <= k <= 87 + 50 + W.CAL_CHECK_EVERY
+
+
+def test_monitor_calibration_timeout():
+    mon = W.GloveMonitor(cal_limits=W.CAL_LIMITS)
+    mon.start_calibration(1.0, timeout=2.0)
+    _run_monitor(mon, _cal_frames(0.0, gyro=1.0, n=150))
+    assert mon.cal is None and not mon.calibrating and "GAGAL" in mon.cal_message and "bergerak" in mon.cal_message
+
+
+def test_glove_stream_waits_for_a_good_calibration():
     from signova import realtime as rt
     st = rt.GloveStream("R", cal_delay=0.2, cal_seconds=0.5)
-    frames = _cal_frames(30.0, n=150) + _cal_frames(5.0, n=150)
+    # tilted, then moving into the flat pose (the gyro sees the move), then flat
+    frames = _cal_frames(30.0, n=150) + _cal_frames(15.0, gyro=1.5, n=15) + _cal_frames(5.0, n=150)
     for k, f in enumerate(frames):
         f.seq = k
         st.push(f)
         if k == 140:
-            assert not st.ready and "DITOLAK" in st.msg        # tilted hand: refused, waiting for a better pose
+            assert not st.ready and "miring" in st.msg         # tilted hand: still searching, says why
     assert st.ready and st.cal_version == 1 and st.mon.cal_quality["tilt_deg"] < 6.0
 
 
-def test_glove_stream_recalibration_gives_up_after_retries_and_keeps_old():
+def test_glove_stream_recalibration_gives_up_after_timeout_and_keeps_old():
     from signova import realtime as rt
     st = rt.GloveStream("R", cal_delay=0.2, cal_seconds=0.5)
-    frames = _cal_frames(0.0, n=60) + _cal_frames(0.0, finger_wobble_deg=25.0, n=400)
+    n_bad = int(rt.GloveStream.CAL_RECAL_TIMEOUT_S / rt.DT) + 60
+    frames = _cal_frames(0.0, n=60) + _cal_frames(0.0, finger_wobble_deg=25.0, n=n_bad)
     for k, f in enumerate(frames):
         f.seq = k
         if k == 60:
@@ -474,5 +557,6 @@ def test_glove_stream_recalibration_gives_up_after_retries_and_keeps_old():
             st.recalibrate(0.1)                              # recalibrate while the fingers keep moving
         st.push(f)
     assert st.ready and st.cal_version == 1                  # old calibration still in use
-    assert st.mon.cal_rejected == 1 + rt.GloveStream.CAL_RETRIES
-    assert "LAMA" in st.msg
+    assert st.mon.cal_rejected > 1
+    assert "LAMA" in st.msg and "jari" in st.msg
+

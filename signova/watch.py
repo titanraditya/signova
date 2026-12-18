@@ -232,6 +232,12 @@ class PoseCalibration:
     drift_tau: float = 5.0            # s; 0 disables
     drift_level: float = 0.85         # |palm Z . world Z| needed (palm roughly level, up or down)
     drift_fingers: tuple = ("index", "middle", "ring", "pinky")   # the thumb really moves sideways a lot
+    # "hinge" (2026-12-17): track the finger's hinge axis (sensor Y) instead of its X axis. The hinge does not move
+    # when the finger bends, so folded fingers (ring / pinky in most letters) are tracked too, and with the palm
+    # vertical as long as the palm Y axis is not (`hinge_vertical`); default since 2026-12-17 (real sessions: ring
+    # 67 -> 43 deg, pinky 48 -> 40 deg between sessions). "level" = the original rule.
+    drift_mode: str = "hinge"
+    hinge_vertical: float = 0.87      # |palm Y . world Z| above this: heading unobservable from the hinge
 
     @classmethod
     def from_frames(cls, frames: list[Frame]) -> "PoseCalibration":
@@ -266,6 +272,8 @@ class PoseCalibration:
         then a sideways deviation of the finger (rotation about the palm normal) is mostly heading drift."""
         if self.drift_tau <= 0 or not f.ok(0) or dt <= 0:
             return
+        if self.drift_mode == "hinge":
+            return self._track_hinge(f, dt)
         palm = quat_normalize(f.q[0])
         w, x, y, z = palm
         palm_z_up = w * w - x * x - y * y + z * z          # world-z component of the palm Z axis
@@ -283,6 +291,31 @@ class PoseCalibration:
                 continue
             side = np.arctan2(xr[1], xr[0])                # rotation about the palm normal
             corr = -side * k * np.sign(palm_z_up)          # palm up: palm Z = -world Z
+            rz = np.array([np.cos(corr / 2), 0.0, 0.0, np.sin(corr / 2)])
+            self.finger_yaw[name] = quat_normalize(quat_mul(rz, self.finger_yaw.get(name, ident)))
+
+    def _track_hinge(self, f: Frame, dt: float) -> None:
+        """Rotate each finger's heading (about world Z) so that its hinge axis lines up with the palm's Y axis,
+        seen around world Z (expressed in the palm frame: `up`). Bending does not move the hinge; heading drift
+        and sideways spread do."""
+        palm = quat_normalize(f.q[0])
+        w, x, y, z = palm
+        up = np.array([2 * (x * z - w * y), 2 * (w * x + y * z), w * w - x * x - y * y + z * z])
+        if abs(up[1]) > self.hinge_vertical:
+            return
+        ey = np.array([0.0, 1.0, 0.0])
+        b = ey - up[1] * up
+        k = min(1.0, dt / self.drift_tau)
+        cal = self.apply(f)
+        ident = np.array([1.0, 0, 0, 0])
+        for i, name in enumerate(FINGERS, start=1):
+            if name not in self.drift_fingers or not f.ok(i):
+                continue
+            yr = quat_to_matrix(cal[name])[:, 1]           # finger hinge axis in the palm frame
+            a = yr - (yr @ up) * up
+            if np.linalg.norm(a) < 0.5:                    # hinge close to vertical: no heading information
+                continue
+            corr = float(np.arctan2(up @ np.cross(a, b), a @ b)) * k
             rz = np.array([np.cos(corr / 2), 0.0, 0.0, np.sin(corr / 2)])
             self.finger_yaw[name] = quat_normalize(quat_mul(rz, self.finger_yaw.get(name, ident)))
 
@@ -309,27 +342,40 @@ def mask_letters(mask: int) -> str:
 
 # ---------------------------------------------------------------- live monitor (shared by the tools)
 # Pose-calibration quality (2026-12-17). The calibration defines "flat hand" for every finger angle of the session:
-# letter recordings calibrated with the left palm tilted 21-35 deg, or while the hand moved, shifted the same letter
-# by 60-130 deg between sessions. GloveStream (recorder, realtime) refuses such a calibration and tries again.
-CAL_LIMITS = {"tilt_deg": 15.0,          # palm normal vs gravity (palm sensor accelerometer)
-              "gyro_max": 0.5,           # rad/s, palm, any frame of the window
-              "finger_motion_deg": 10.0}  # largest deviation of a finger (relative to the palm) from its mean
+# letter recordings calibrated while the hand moved (or the left palm tilted 21-35 deg) shifted the same letter
+# by 60-130 deg between sessions. GloveStream (recorder, realtime) only accepts a still, roughly flat window.
+# Revised 2026-12-17 (users: "always refused as not still"): of 46 refused windows in the real sessions 36 failed
+# on tilt, 20 of them with the hand perfectly still (gyro 0.01-0.04 rad/s) at 16-20 deg - the natural flat hand
+# reads 9-20 deg with the palm sensor on the back of the hand. The calibration tilt does not enter the model
+# features (q_rel is relative to the palm, gravity is read in the palm sensor frame), so the limit only catches
+# gross mistakes now (25 deg). Gyro and finger motion use the 90th percentile: one twitch no longer fails a window.
+CAL_LIMITS = {"tilt_deg": 25.0,          # palm normal vs gravity (palm sensor accelerometer)
+              "gyro_max": 0.5,           # rad/s, palm, 90th percentile of the window
+              "finger_motion_deg": 10.0}  # finger deviation (relative to the palm) from its mean, 90th percentile
+CAL_CHECK_EVERY = 5                      # frames between two checks of the sliding calibration window (0.1 s)
+
+
+def robust_max(values) -> float:
+    """90th percentile, nearest rank (same in the app): ignores the top 10% (single-frame twitches / spikes)."""
+    v = sorted(float(x) for x in values)
+    return v[max(0, int(np.ceil(0.9 * len(v))) - 1)] if v else 0.0
 
 
 def calibration_quality(frames: list[Frame]) -> dict:
-    """Tilt of the palm from flat, palm rotation speed and finger motion over the calibration frames."""
+    """Tilt of the palm from flat, palm rotation speed and finger motion over the calibration frames
+    (`gyro_max` / `finger_motion_deg` = 90th percentile, see `robust_max`)."""
     good = [f for f in frames if f.ok_mask & 0x3F == 0x3F] or list(frames)
     acc = np.mean([f.acc for f in good], axis=0)
     n = float(np.linalg.norm(acc))
     tilt = float(np.degrees(np.arccos(np.clip(acc[2] / n, -1.0, 1.0)))) if n > 1e-6 else 180.0
-    gyro = float(max(np.linalg.norm(f.gyro) for f in good))
+    gyro = robust_max(np.linalg.norm(f.gyro) for f in good)
     q = np.stack([f.q for f in good])
     motion = 0.0
     for i in range(1, 6):
         rel = quat_mul(quat_conj(q[:, 0]), q[:, i])
         m = average_quat(rel)
         dots = np.clip(np.abs(rel @ m), -1.0, 1.0)
-        motion = max(motion, float(np.degrees(2 * np.arccos(dots)).max()))
+        motion = max(motion, robust_max(np.degrees(2 * np.arccos(dots))))
     return {"tilt_deg": tilt, "gyro_max": gyro, "finger_motion_deg": motion, "n": len(good)}
 
 
@@ -348,8 +394,10 @@ def calibration_problems(quality: dict, limits: dict) -> list[str]:
 class GloveMonitor:
     """Per-watch bookkeeping: frame counting, pose calibration capture, flexion history, summary.
 
-    Feed every frame with `on_frame(frame, t)` (t = PC time in seconds). Call `start_calibration(seconds)`
-    while the hand is flat and still; the first frames after that become the calibration.
+    Feed every frame with `on_frame(frame, t)` (t = PC time in seconds). `start_calibration(seconds)` starts a
+    search: the last `seconds` of frames are checked every `CAL_CHECK_EVERY` frames and become the calibration as
+    soon as they pass `cal_limits` (no limits: the first full window). While searching, `cal_hint` says what is
+    still wrong; after `timeout` s without a good window the search stops (`cal_message` = GAGAL + reason).
     """
 
     def __init__(self, label: str = "", history_s: float = 10.0, rate_hz: float = 50.0, cal_limits: dict | None = None):
@@ -359,14 +407,17 @@ class GloveMonitor:
         self.cal_rejected = 0
         self.seq = SeqTracker()
         self.cal: PoseCalibration | None = None
-        self._cal_until: float | None = None
-        self._cal_seconds = 0.0
+        self._cal_n = 1                   # frames in the calibration window
+        self._cal_timeout_n: int | None = None
+        self._cal_seen = 0
         self._cal_frames: list[Frame] = []
+        self.cal_hint: str | None = None             # while calibrating: why the current window is not good yet
         self.cal_message: str | None = None          # set when a calibration finished / failed
         n = int(history_s * rate_hz * 1.5)
         self.t_hist: list[float] = []
         self.flex_hist: dict[str, list[float]] = {f: [] for f in FINGERS}
         self._n_hist = n
+        self.rate_hz = rate_hz
         self.flex_max = {f: float("-inf") for f in FINGERS}
         self.flex_min = {f: float("inf") for f in FINGERS}
         self.last: Frame | None = None
@@ -378,12 +429,35 @@ class GloveMonitor:
         self._win_n = 0
         self.fps = 0.0
 
-    def start_calibration(self, seconds: float = 1.5) -> None:
-        self._cal_seconds = seconds
-        self._cal_until = None            # starts at the next frame
+    def start_calibration(self, seconds: float = 1.0, timeout: float | None = None) -> None:
+        self._cal_n = max(1, int(round(seconds * self.rate_hz)))
+        self._cal_timeout_n = None if timeout is None else max(self._cal_n, int(round(timeout * self.rate_hz)))
+        self._cal_seen = 0
         self._cal_frames = []
         self.cal_message = None
+        self.cal_hint = None
         self._calibrating = True
+
+    def _check_calibration(self) -> None:
+        """One check of the sliding window: accept it, or keep searching with the reason in `cal_hint`."""
+        self.cal_quality = calibration_quality(self._cal_frames)
+        problems = calibration_problems(self.cal_quality, self.cal_limits) if self.cal_limits else []
+        if not problems:
+            try:
+                cal = PoseCalibration.from_frames(self._cal_frames)
+            except ValueError:
+                problems = ["sensor tidak lengkap"]
+        if problems:
+            self.cal_rejected += 1
+            self.cal_hint = "; ".join(problems)
+            return
+        self.cal = cal
+        self._calibrating = False
+        self.cal_hint = None
+        self.cal_message = (f"kalibrasi pose OK ({len(self._cal_frames)} frame, miring "
+                            f"{self.cal_quality['tilt_deg']:.0f} deg)")
+        for k in self.flex_max:
+            self.flex_max[k], self.flex_min[k] = float("-inf"), float("inf")
 
     @property
     def calibrating(self) -> bool:
@@ -407,26 +481,17 @@ class GloveMonitor:
         if t - self._win_t0 >= 1.0:
             self.fps = (self._win_n - 1) / (t - self._win_t0) if self._win_n > 1 else 0.0
             self._win_t0, self._win_n = t, 1
-        # calibration capture
+        # calibration: sliding window, checked every CAL_CHECK_EVERY frames
         if self.calibrating:
-            if self._cal_until is None:
-                self._cal_until = t + self._cal_seconds
             self._cal_frames.append(f)
-            if t >= self._cal_until:
+            self._cal_seen += 1
+            if len(self._cal_frames) > self._cal_n:
+                del self._cal_frames[0]
+            if len(self._cal_frames) == self._cal_n and (self._cal_seen - self._cal_n) % CAL_CHECK_EVERY == 0:
+                self._check_calibration()
+            if self.calibrating and self._cal_timeout_n is not None and self._cal_seen >= self._cal_timeout_n:
                 self._calibrating = False
-                try:
-                    self.cal_quality = calibration_quality(self._cal_frames)
-                    problems = calibration_problems(self.cal_quality, self.cal_limits) if self.cal_limits else []
-                    if problems:
-                        self.cal_rejected += 1
-                        raise ValueError("DITOLAK, " + "; ".join(problems))
-                    self.cal = PoseCalibration.from_frames(self._cal_frames)
-                    self.cal_message = (f"kalibrasi pose OK ({len(self._cal_frames)} frame, miring "
-                                        f"{self.cal_quality['tilt_deg']:.0f} deg)")
-                    for k in self.flex_max:
-                        self.flex_max[k], self.flex_min[k] = float("-inf"), float("inf")
-                except ValueError as e:
-                    self.cal_message = f"kalibrasi pose GAGAL: {e}"
+                self.cal_message = "kalibrasi pose GAGAL: " + (self.cal_hint or "waktu habis")
         if self.cal is not None:
             if self._prev_t is not None:
                 self.cal.track(f, min(0.1, t - self._prev_t))
@@ -460,7 +525,7 @@ class GloveMonitor:
         elif f.t_us:   # BLE frame with flags == 0 -> bias not calibrated
             parts.append("bias-gyro-belum")
         if self.calibrating:
-            parts.append("KALIBRASI POSE: tahan tangan datar & diam...")
+            parts.append("KALIBRASI POSE: tahan tangan datar & diam..." + (f" ({self.cal_hint})" if self.cal_hint else ""))
         elif self.cal is not None:
             flex = self.cal.flexion(f)
             parts.append("tekuk " + " ".join(f"{FINGER_LABEL[n]}{v:+4.0f}" if v == v else f"{FINGER_LABEL[n]}  --"

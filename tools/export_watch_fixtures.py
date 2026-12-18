@@ -46,7 +46,7 @@ def _ry(deg: float) -> np.ndarray:
 
 def synthetic_session(seed: int, n: int = 1000, tilt_until: float = 0.0, shift: float = 0.0):
     """(list of FramePkt bytes, frame index at which a recalibration is requested). `tilt_until`: the palm is
-    tilted 30 deg about its x axis (otherwise flat) until this time, s; `shift` delays the motion schedule (s)."""
+    tilted 40 deg about its x axis (otherwise flat) until this time, s; `shift` delays the motion schedule (s)."""
     rng = np.random.default_rng(seed)
     yaw_off = [_rz(a) for a in rng.uniform(-180, 180, 6)]                   # each fusion's own heading
     mount = [rot.quat_from_rotvec(rng.normal(0, np.deg2rad(4), 3)) for _ in range(6)]
@@ -57,7 +57,7 @@ def synthetic_session(seed: int, n: int = 1000, tilt_until: float = 0.0, shift: 
         t = max(0.0, t_real - shift)
         # palm: flat 0-4 s, level with slow heading turn 4-10 s, roll to thumb side up 10-14 s, back 14-16 s
         if t_real < tilt_until:
-            palm = rot.quat_mul(rot.quat_from_rotvec(np.array([np.deg2rad(30), 0, 0])),
+            palm = rot.quat_mul(rot.quat_from_rotvec(np.array([np.deg2rad(40), 0, 0])),
                                 rot.quat_from_rotvec(rng.normal(0, np.deg2rad(0.1), 3)))
         elif t < 4:
             palm = rot.quat_from_rotvec(rng.normal(0, np.deg2rad(0.1), 3))

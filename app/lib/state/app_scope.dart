@@ -35,7 +35,10 @@ class GloveState extends ChangeNotifier {
 
   GloveSource source = GloveSource.none;
   GloveStatus status = GloveStatus.disconnected;
+  /// Lowest battery of the connected watches (0..100), null = unknown / no real watch.
   int? batteryPercent;
+
+  bool get batteryLow => (batteryPercent ?? 100) <= batteryLowPercent;
   bool calibrated = false;
 
   /// Active replay (source == replay).
@@ -76,6 +79,7 @@ class GloveState extends ChangeNotifier {
         ? GloveStatus.connecting
         : GloveStatus.disconnected;
     calibrated = r.ready;
+    batteryPercent = h.batteryPercent;
     notifyListeners();
   }
 
@@ -101,6 +105,7 @@ class GloveState extends ChangeNotifier {
     final stream = buildReplayStream(clips, gapS: kind == 'letter' ? 0.6 : 1.0, rng: math.Random(seed));
     player = ReplayPlayer(stream, title: kind == 'letter' ? 'Huruf CAPSI' : 'Kata WL-BISINDO')..start();
     status = GloveStatus.connected;
+    batteryPercent = null;
     calibrated = true;
     notifyListeners();
   }
@@ -111,6 +116,7 @@ class GloveState extends ChangeNotifier {
     source = GloveSource.none;
     status = GloveStatus.disconnected;
     calibrated = false;
+    batteryPercent = null;
     notifyListeners();
   }
 

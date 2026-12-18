@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:signova_app/screens/glove_screen.dart';
 import 'package:signova_app/app.dart';
 import 'package:signova_app/state/app_scope.dart';
 import 'package:signova_app/data/vocabulary.dart';
@@ -73,7 +74,7 @@ void main() {
   testWidgets('connect mock glove from home -> talk -> unsure word -> YES speaks it', (tester) async {
     final (app, speaker) = await makeServices();
     await tester.pumpWidget(SignovaApp(services: app));
-    expect(find.text('Glove belum tersambung'), findsOneWidget);
+    expect(find.text('Wristband belum tersambung'), findsOneWidget);
     await tester.tap(find.byKey(const Key('home_connect')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('use_mock')));
@@ -331,6 +332,9 @@ void main() {
     final (app, _) = await makeServices(hub: hub);
     app.settings.textScale = 1.4;
     await tester.pumpWidget(SignovaApp(services: app));
+    // small phone + large text: the connect button sits under the floating tab bar until the home is scrolled
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('home_connect')));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byKey(const Key('scan_watches')), 120, scrollable: find.byType(Scrollable).last);
@@ -340,6 +344,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 10));
     }
     expect(hub.right.streaming && hub.left.streaming, isTrue);
+    await tester.scrollUntilVisible(find.text('TERSAMBUNG, BELUM DIKALIBRASI'), -120,
+        scrollable: find.byType(Scrollable).last);
     expect(find.text('TERSAMBUNG, BELUM DIKALIBRASI'), findsWidgets);
     for (var i = 0; i < 200; i++) {
       r.send(1);
@@ -351,15 +357,35 @@ void main() {
     expect(find.text('TERSAMBUNG'), findsWidgets);
     expect(find.text('Telunjuk 0°'), findsWidgets);
     expect(app.glove.source, GloveSource.glove);
+    // battery (fixed values): card line per watch, lowest one in the app state
+    expect(app.glove.batteryPercent, 73);
+    expect(app.glove.batteryLow, isFalse);
+    expect(hub.right.batteryPercent, 75); // its card is scrolled out of the (lazy) list here
+    expect(find.text('Baterai 73%'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.scrollUntilVisible(find.byKey(const Key('calibrate_pose')), 120, scrollable: find.byType(Scrollable).last);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('calibrate_pose')));
     await tester.pump();
     expect(hub.right.stream.calAt, isNotNull);
+    // back home: the header chip carries the battery (lowest watch) and still fits
+    Navigator.of(tester.element(find.byType(GloveScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('battery_badge')), findsWidgets);
+    expect(find.text('75%'), findsOneWidget); // right tile
+    expect(find.text('73%'), findsOneWidget); // left tile
+    // each home tile follows its own watch (the left one no longer says "Menyusul")
+    expect(find.text('Tersambung · terkalibrasi'), findsNWidgets(2));
+    expect(find.text('Menyusul'), findsNothing);
+    await hub.left.disconnect();
+    await tester.pump();
+    expect(find.text('Tersambung · terkalibrasi'), findsOneWidget);
+    expect(find.text('Belum tersambung'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await hub.disconnectAll();
     await tester.pump();
     expect(app.glove.status, GloveStatus.disconnected);
+    expect(find.byKey(const Key('battery_badge')), findsNothing);
   });
 
     testWidgets('glove screen fits a small phone', (tester) async {

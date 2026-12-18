@@ -141,7 +141,7 @@ class FakeTransport implements WatchTransport {
   Future<WatchLink> connect(String id, {Duration timeout = const Duration(seconds: 15)}) async {
     connectCalls++;
     final w = watches.where((w) => w.id == id).firstOrNull;
-    if (w == null || !reachable) throw const WatchLinkException('Tidak bisa tersambung ke jam (tidak ada)');
+    if (w == null || !reachable) throw const WatchLinkException('Tidak bisa tersambung ke wristband (tidak ada)');
     final l = w.link = FakeLink(w);
     return l;
   }

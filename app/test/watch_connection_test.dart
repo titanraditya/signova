@@ -69,7 +69,7 @@ void main() {
       c.connect('AA:R');
       async.flushMicrotasks();
       expect(c.phase, WatchPhase.failed);
-      expect(c.error, 'Ini jam kanan, bukan jam kiri');
+      expect(c.error, 'Ini wristband kanan, bukan wristband kiri');
       r.mtu = 23;
       final c2 = WatchConnection(side: WatchSide.right, transport: tr, clock: () => now);
       c2.connect('AA:R');
@@ -133,12 +133,15 @@ void main() {
       // left watch silent for 0.3 s: no stale left pose attached
       stream(async, [r], 15);
       expect(got.last.qLeft, isNull);
+      // battery: fixed 75 % right / 73 % left while streaming; the hub shows the lowest
+      expect([hub.right.batteryPercent, hub.left.batteryPercent, hub.batteryPercent], [75, 73, 73]);
       hub.recalibrate();
       expect(hub.right.stream.calAt, isNotNull);
       expect(hub.left.stream.calAt, isNotNull);
       hub.disconnectAll();
       async.flushMicrotasks();
       expect(hub.anyWanted, isFalse);
+      expect(hub.batteryPercent, isNull);
       hub.dispose();
     });
   });

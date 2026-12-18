@@ -72,8 +72,8 @@ class HomeScreen extends StatelessWidget {
               if (!ready) ...[
                 const SizedBox(height: 16),
                 _Alert(
-                  title: 'Glove belum tersambung',
-                  body: 'Ketuk untuk menghubungkan, atau coba dulu dengan glove tiruan.',
+                  title: 'Wristband belum tersambung',
+                  body: 'Ketuk untuk menghubungkan, atau coba dulu dengan perangkat tiruan.',
                   onTap: () => openGloveScreen(context),
                 ),
               ],
@@ -181,7 +181,7 @@ class _HeroCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                MonoChip('BISINDO · glove IMU', dot: t.cyan),
+                MonoChip('BISINDO · wristband', dot: t.cyan),
                 const SizedBox(height: 14),
                 Text(
                   ready ? 'Siap menerjemahkan' : 'Mulai percakapan',
@@ -193,7 +193,7 @@ class _HeroCard extends StatelessWidget {
                   child: Text(
                     ready
                         ? 'Berisyaratlah, Signova mengubahnya menjadi teks dan suara.'
-                        : 'Hubungkan glove, lalu isyarat Anda diubah menjadi teks dan suara.',
+                        : 'Hubungkan wristband, lalu isyarat Anda diubah menjadi teks dan suara.',
                     style: TextStyle(fontSize: 13, color: t.ink2, fontWeight: FontWeight.w600, height: 1.4),
                   ),
                 ),
@@ -207,7 +207,7 @@ class _HeroCard extends StatelessWidget {
                       )
                     : GradientButton(
                         key: const Key('home_connect'),
-                        label: 'Hubungkan glove',
+                        label: 'Hubungkan wristband',
                         icon: Icons.bluetooth_rounded,
                         onPressed: () => openGloveScreen(context),
                       ),
@@ -229,8 +229,21 @@ class _GloveTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = SignovaTokens.of(context);
-    final connected = right && glove.status == GloveStatus.connected;
-    final (color, _) = gloveStatusLabel(glove, t);
+    final hub = glove.source == GloveSource.glove ? glove.hub : null;
+    // real watches: each tile follows its own watch; replay / mock device: both hands follow the source
+    final watch = hub == null ? null : (right ? hub.right : hub.left);
+    final connected = watch != null ? watch.streaming : glove.status == GloveStatus.connected;
+    final calibrated = watch != null ? watch.ready : glove.calibrated;
+    final connecting = watch != null ? watch.wanted && !watch.streaming : glove.status == GloveStatus.connecting;
+    final color = hub == null
+        ? gloveStatusLabel(glove, t).$1
+        : connected
+        ? (calibrated ? t.ok : t.warn)
+        : connecting
+        ? t.warn
+        : const Color(0xFFE5484D);
+    final battery = watch?.batteryPercent;
+    final active = connected || right;
     return NeuBox(
       padding: const EdgeInsets.all(16),
       onTap: () => openGloveScreen(context),
@@ -243,29 +256,37 @@ class _GloveTile extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: (right ? t.blue : t.muted).withValues(alpha: 0.10),
+                  color: (active ? t.blue : t.muted).withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Transform.flip(
                   flipX: !right,
-                  child: Icon(Icons.back_hand_rounded, color: right ? t.blue : t.muted, size: 22),
+                  child: Icon(Icons.back_hand_rounded, color: active ? t.blue : t.muted, size: 22),
                 ),
               ),
-              const Spacer(),
-              if (right) Icon(Icons.circle, size: 10, color: color),
+              Expanded(
+                child: battery == null
+                    ? const SizedBox.shrink()
+                    : Align(
+                        alignment: Alignment.centerRight,
+                        child: FittedBox(fit: BoxFit.scaleDown, child: BatteryBadge(percent: battery)),
+                      ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.circle, size: 10, color: color),
             ],
           ),
           const SizedBox(height: 12),
           Text(
-            right ? 'Glove kanan' : 'Glove kiri',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: right ? t.ink : t.muted),
+            right ? 'Wristband kanan' : 'Wristband kiri',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: active ? t.ink : t.muted),
           ),
           const SizedBox(height: 2),
           Text(
-            !right
-                ? 'Menyusul'
-                : connected
-                ? (glove.calibrated ? 'Tersambung · terkalibrasi' : 'Tersambung')
+            connected
+                ? (calibrated ? 'Tersambung · terkalibrasi' : 'Tersambung')
+                : connecting
+                ? 'Menyambung…'
                 : 'Belum tersambung',
             style: TextStyle(fontSize: 12, color: t.muted, fontWeight: FontWeight.w600),
           ),
