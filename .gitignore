@@ -4,7 +4,13 @@ __pycache__/
 *.pyc
 .pytest_cache/
 data/
-models/
+# models: only the final ones are tracked (decision user 2026-12-18); the app's ONNX in app/assets/models too
+/models/*
+!/models/letters/
+!/models/phase3_combined/
+!/models/letters_glove_hinge/
+/models/phase3_combined/logs/
+/models/letters_glove_hinge/*_2026*.pt
 *.mp4
 *.npz
 reports/

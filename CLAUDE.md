@@ -122,7 +122,7 @@ signova-slr/
   ultralytics 8.1, chumpy): `.venv-wilor/bin/python -m signova.wilor_landmarks`. Bobot di
   `models/wilor/pretrained_models/` (MANO_RIGHT.pkl: lisensi MANO non-komersial, user sudah registrasi).
 - Jangan mendownload dataset sendiri; user meletakkannya di `data/raw/wl_bisindo/`.
-- Data, model, dan video tidak di-commit.
+- Data dan video tidak di-commit. Model: hanya yang final (disetujui user 2026-12-18) — `models/letters/`, `models/phase3_combined/` (cnn27, cnn30), fine-tune glove `models/letters_glove_hinge/mlp_{one10,two26}_ft.pt`, dan ONNX app `app/assets/models/`; versi lama, salinan bertanggal, WiLoR/MediaPipe tidak.
 
 ---
 

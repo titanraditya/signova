@@ -1,0 +1,34 @@
+{
+ "kind": "letters",
+ "source": "models/letters_glove_hinge/mlp_one10_ft.pt",
+ "classes": [
+  "C",
+  "E",
+  "I",
+  "J",
+  "L",
+  "O",
+  "R",
+  "U",
+  "V",
+  "Z",
+  "idle"
+ ],
+ "input": "features",
+ "input_shape": [
+  "N",
+  23
+ ],
+ "output": "probs",
+ "hands": 1,
+ "features": "q_rel thumb..pinky (w>=0, 20) + down vector in palm frame (3)",
+ "glove_sessions": [
+  "p01_20261215_235129",
+  "p01_20261216_222033",
+  "p01_20261217_002300",
+  "p01_20261217_003110",
+  "p01_20261217_063929",
+  "p01_20261217_064624"
+ ],
+ "opset": 18
+}

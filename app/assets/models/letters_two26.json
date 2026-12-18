@@ -1,0 +1,42 @@
+{
+ "kind": "letters",
+ "source": "models/letters/mlp_two26.pt",
+ "classes": [
+  "A",
+  "B",
+  "C",
+  "D",
+  "E",
+  "F",
+  "G",
+  "H",
+  "I",
+  "J",
+  "K",
+  "L",
+  "M",
+  "N",
+  "O",
+  "P",
+  "Q",
+  "R",
+  "S",
+  "T",
+  "U",
+  "V",
+  "W",
+  "X",
+  "Y",
+  "Z",
+  "idle"
+ ],
+ "input": "features",
+ "input_shape": [
+  "N",
+  47
+ ],
+ "output": "probs",
+ "hands": 2,
+ "features": "q_rel thumb..pinky (w>=0, 20) + down vector in palm frame (3) | same for the mirrored left hand (23, zero if inactive) + left-active flag",
+ "opset": 18
+}

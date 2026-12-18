@@ -1,0 +1,50 @@
+{
+ "kind": "letters",
+ "source": "models/letters_glove_hinge/mlp_two26_ft.pt",
+ "classes": [
+  "A",
+  "B",
+  "C",
+  "D",
+  "E",
+  "F",
+  "G",
+  "H",
+  "I",
+  "J",
+  "K",
+  "L",
+  "M",
+  "N",
+  "O",
+  "P",
+  "Q",
+  "R",
+  "S",
+  "T",
+  "U",
+  "V",
+  "W",
+  "X",
+  "Y",
+  "Z",
+  "idle"
+ ],
+ "input": "features",
+ "input_shape": [
+  "N",
+  47
+ ],
+ "output": "probs",
+ "hands": 2,
+ "features": "q_rel thumb..pinky (w>=0, 20) + down vector in palm frame (3) | same for the mirrored left hand (23, zero if inactive) + left-active flag",
+ "glove_sessions": [
+  "p01_20261215_235129",
+  "p01_20261216_222033",
+  "p01_20261217_002300",
+  "p01_20261217_003110",
+  "p01_20261217_063929",
+  "p01_20261217_064624"
+ ],
+ "opset": 18
+}

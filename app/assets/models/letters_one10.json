@@ -1,0 +1,26 @@
+{
+ "kind": "letters",
+ "source": "models/letters/mlp_one10.pt",
+ "classes": [
+  "C",
+  "E",
+  "I",
+  "J",
+  "L",
+  "O",
+  "R",
+  "U",
+  "V",
+  "Z",
+  "idle"
+ ],
+ "input": "features",
+ "input_shape": [
+  "N",
+  23
+ ],
+ "output": "probs",
+ "hands": 1,
+ "features": "q_rel thumb..pinky (w>=0, 20) + down vector in palm frame (3)",
+ "opset": 18
+}
